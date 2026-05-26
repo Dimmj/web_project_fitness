@@ -1,22 +1,22 @@
 from flask import Flask, render_template, redirect, url_for, flash, request, session
 from werkzeug.security import generate_password_hash, check_password_hash
 from config import Config
-from models import db, WorkoutPlan, WorkoutSession, Exercise, ExerciseSample, MuscleGroup
-from repositories import UserRepository, MuscleGroupRepository, WorkoutPlanRepository
+from models import db
+from repositories import (
+    UserRepository, MuscleGroupRepository, WorkoutPlanRepository,
+    ExerciseSampleRepository, WorkoutSessionRepository, ExerciseRepository
+)
 from factories import MaleWorkoutPlanFactory, FemaleWorkoutPlanFactory
 from forms import RegistrationForm, ProfileForm
 from functools import wraps
 import secrets
 
-# Установка секретного ключа для Flask-WTF
 app = Flask(__name__)
 app.config.from_object(Config)
-# Убедимся, что секретный ключ установлен
 app.config['SECRET_KEY'] = secrets.token_hex(16)
 db.init_app(app)
 
 
-# Декоратор для проверки авторизации
 def login_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
@@ -40,7 +40,6 @@ def login():
     if request.method == 'POST':
         login = request.form.get('login')
         password = request.form.get('password')
-
         user = UserRepository.get_by_login(login)
         if user and check_password_hash(user.password_hash, password):
             session['user_id'] = user.id
@@ -49,25 +48,20 @@ def login():
             return redirect(url_for('dashboard'))
         else:
             flash('Неверный логин или пароль', 'danger')
-
     return render_template('login.html')
 
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     form = RegistrationForm()
-
-    # Заполняем выбор muscle_groups из БД
     muscle_groups = MuscleGroupRepository.get_all()
     form.muscle_groups.choices = [(mg.muscle_group_id, mg.name) for mg in muscle_groups]
 
     if form.validate_on_submit():
-        # Проверка уникальности логина
         if UserRepository.get_by_login(form.login.data):
             flash('Логин уже занят', 'danger')
             return render_template('register.html', form=form)
 
-        # Хеширование пароля
         password_hash = generate_password_hash(form.password.data)
         user_data = {
             'name': form.name.data,
@@ -81,20 +75,14 @@ def register():
         user = UserRepository.create_user(user_data)
         UserRepository.add_muscle_groups(user, form.muscle_groups.data)
 
-        # Автоматический вход после регистрации
         session['user_id'] = user.id
         session['user_name'] = user.name
 
-        # Генерация плана тренировок
         if user.gender == 'male':
             factory = MaleWorkoutPlanFactory()
-        elif user.gender == 'female':
-            factory = FemaleWorkoutPlanFactory()
         else:
-            # Для других полов используем женскую фабрику (или можно создать отдельную)
             factory = FemaleWorkoutPlanFactory()
 
-        # Создаём план
         plan = factory.create_plan(user)
         WorkoutPlanRepository.save(plan)
 
@@ -112,8 +100,7 @@ def plan_preview(plan_id):
         flash('План не найден', 'danger')
         return redirect(url_for('dashboard'))
 
-    # Подгружаем сессии и упражнения для отображения
-    sessions = plan.sessions
+    sessions = plan.sessions  # Это OK, relationship в модели
     return render_template('plan_preview.html', plan=plan, sessions=sessions)
 
 
@@ -131,7 +118,7 @@ def plan_respond(plan_id):
         flash('План принят! Желаем успешных тренировок.', 'success')
     elif action == 'reject':
         WorkoutPlanRepository.update_status(plan_id, 'rejected')
-        flash('План отклонён. Вы можете зарегистрироваться заново или изменить параметры.', 'info')
+        flash('План отклонён.', 'info')
     else:
         flash('Неверное действие', 'danger')
     return redirect(url_for('dashboard'))
@@ -140,19 +127,7 @@ def plan_respond(plan_id):
 @app.route('/dashboard')
 @login_required
 def dashboard():
-    # Ищем активные планы (accepted или pending, но не replaced)
-    active_plan = WorkoutPlan.query.filter_by(
-        user_id=session['user_id'],
-        status='accepted'
-    ).first()
-
-    if not active_plan:
-        # Если нет принятого, ищем ожидающий
-        active_plan = WorkoutPlan.query.filter_by(
-            user_id=session['user_id'],
-            status='pending'
-        ).first()
-
+    active_plan = WorkoutPlanRepository.get_active_plan_by_user(session['user_id'])
     return render_template('dashboard.html', active_plan=active_plan)
 
 
@@ -163,7 +138,6 @@ def logout():
     return redirect(url_for('login'))
 
 
-# PWA манифест и сервис-воркер
 @app.route('/manifest.json')
 def manifest():
     return app.send_static_file('manifest.json')
@@ -182,38 +156,25 @@ def edit_plan(plan_id):
         flash('План не найден', 'danger')
         return redirect(url_for('dashboard'))
 
-    # Группируем упражнения по сессиям
     sessions = plan.sessions
-    all_exercises = ExerciseSample.query.all()
-
+    all_exercises = ExerciseSampleRepository.get_all()
     return render_template('edit_plan.html', plan=plan, sessions=sessions, all_exercises=all_exercises)
 
 
 @app.route('/plan/<int:plan_id>/update_exercise/<int:exercise_id>', methods=['POST'])
 @login_required
 def update_exercise(plan_id, exercise_id):
-    exercise = Exercise.query.get_or_404(exercise_id)
-    # Проверка прав: упражнение принадлежит плану текущего пользователя
-    if exercise.session.plan.user_id != session['user_id']:
+    exercise = ExerciseRepository.get_by_id(exercise_id)
+    if not exercise or exercise.session.plan.user_id != session['user_id']:
         flash('Доступ запрещён', 'danger')
         return redirect(url_for('dashboard'))
 
-    # Получаем данные из формы
     sets = request.form.get('sets', type=int)
     repetitions = request.form.get('repetitions', type=int)
     weight = request.form.get('weight', type=float)
     rest_seconds = request.form.get('rest_seconds', type=int)
 
-    if sets:
-        exercise.sets = sets
-    if repetitions:
-        exercise.repetitions_number = repetitions
-    if weight is not None:
-        exercise.weight = weight
-    if rest_seconds:
-        exercise.rest_seconds = rest_seconds
-
-    db.session.commit()
+    ExerciseRepository.update_exercise(exercise_id, sets, repetitions, weight, rest_seconds)
     flash('Упражнение обновлено', 'success')
     return redirect(url_for('edit_plan', plan_id=plan_id))
 
@@ -221,13 +182,12 @@ def update_exercise(plan_id, exercise_id):
 @app.route('/plan/<int:plan_id>/delete_exercise/<int:exercise_id>', methods=['POST'])
 @login_required
 def delete_exercise(plan_id, exercise_id):
-    exercise = Exercise.query.get_or_404(exercise_id)
-    if exercise.session.plan.user_id != session['user_id']:
+    exercise = ExerciseRepository.get_by_id(exercise_id)
+    if not exercise or exercise.session.plan.user_id != session['user_id']:
         flash('Доступ запрещён', 'danger')
         return redirect(url_for('dashboard'))
 
-    db.session.delete(exercise)
-    db.session.commit()
+    ExerciseRepository.delete_exercise(exercise_id)
     flash('Упражнение удалено', 'success')
     return redirect(url_for('edit_plan', plan_id=plan_id))
 
@@ -247,21 +207,12 @@ def add_exercise(plan_id):
     weight = request.form.get('weight', type=float)
     rest_seconds = request.form.get('rest_seconds', type=int, default=60)
 
-    workout_session = WorkoutSession.query.get_or_404(session_id)
-    if workout_session.plan_id != plan_id:
+    workout_session = WorkoutSessionRepository.get_by_id(session_id)
+    if not workout_session or workout_session.plan_id != plan_id:
         flash('Несоответствие плана', 'danger')
         return redirect(url_for('edit_plan', plan_id=plan_id))
 
-    exercise = Exercise(
-        workout_session_id=session_id,
-        exercise_sample_id=exercise_sample_id,
-        sets=sets,
-        repetitions_number=repetitions,
-        weight=weight,
-        rest_seconds=rest_seconds
-    )
-    db.session.add(exercise)
-    db.session.commit()
+    ExerciseRepository.create_exercise(session_id, exercise_sample_id, sets, repetitions, weight, rest_seconds)
     flash('Упражнение добавлено', 'success')
     return redirect(url_for('edit_plan', plan_id=plan_id))
 
@@ -270,41 +221,29 @@ def add_exercise(plan_id):
 @login_required
 def edit_profile():
     user = UserRepository.get_by_id(session['user_id'])
-
     form = ProfileForm()
 
-    # Заполняем выбор muscle_groups из БД
     muscle_groups = MuscleGroupRepository.get_all()
     form.muscle_groups.choices = [(mg.muscle_group_id, mg.name) for mg in muscle_groups]
 
     if form.validate_on_submit():
         # Обновляем данные пользователя
-        user.name = form.name.data
-        user.weight = form.weight.data
-        user.height = form.height.data
-        user.gender = form.gender.data
-        user.weekly_frequency = form.weekly_frequency.data
+        user_data = {
+            'name': form.name.data,
+            'weight': form.weight.data,
+            'height': form.height.data,
+            'gender': form.gender.data,
+            'weekly_frequency': form.weekly_frequency.data
+        }
+        UserRepository.update_user(user, user_data)
+        UserRepository.update_muscle_groups(user, form.muscle_groups.data)
 
-        # Обновляем группы мышц
-        user.muscle_groups.clear()
-        selected_muscles = MuscleGroup.query.filter(MuscleGroup.muscle_group_id.in_(form.muscle_groups.data)).all()
-        user.muscle_groups.extend(selected_muscles)
-
-        db.session.commit()
-
-        # Обновляем сессию
         session['user_name'] = user.name
 
-        # Пересоздаём план тренировок
-        # Удаляем старый активный план (если есть)
-        old_plans = WorkoutPlan.query.filter_by(user_id=user.id, status='accepted').all()
-        for old_plan in old_plans:
-            old_plan.status = 'replaced'
-
-        # Удаляем старые pending планы
+        # Пересоздаём план
+        WorkoutPlanRepository.replace_user_plans(user.id)
         WorkoutPlanRepository.delete_pending_plans(user.id)
 
-        # Создаём новый план
         if user.gender == 'male':
             factory = MaleWorkoutPlanFactory()
         else:
@@ -316,7 +255,6 @@ def edit_profile():
         flash('Профиль обновлён! Создан новый план тренировок.', 'success')
         return redirect(url_for('plan_preview', plan_id=plan.plan_id))
 
-    # Заполняем форму текущими данными пользователя
     if request.method == 'GET':
         form.name.data = user.name
         form.weight.data = user.weight
