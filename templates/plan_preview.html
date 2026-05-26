@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Ваш персональный план на месяц</h2>
+<p>Период: {{ plan.start_date }} — {{ plan.end_date }}</p>
+<p>Статус: {{ plan.status }}</p>
+
+{% for session in sessions %}
+<div class="card mt-3">
+    <div class="card-header">
+        День {{ session.day_number }} — {{ session.scheduled_date }}
+    </div>
+    <ul class="list-group list-group-flush">
+        {% for ex in session.exercises %}
+        <li class="list-group-item">
+            {{ ex.exercise_sample.name }} — {{ ex.sets }} подхода × {{ ex.repetitions_number }} повтор.
+            {% if ex.weight %} Вес: {{ ex.weight }} кг{% endif %}, отдых {{ ex.rest_seconds }} сек
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endfor %}
+
+{% if plan.status == 'pending' %}
+<form method="post" action="{{ url_for('plan_respond', plan_id=plan.plan_id) }}">
+    <button type="submit" name="action" value="accept" class="btn btn-success mt-3">Принять план</button>
+    <button type="submit" name="action" value="reject" class="btn btn-danger mt-3">Отказаться</button>
+</form>
+{% endif %}
+{% endblock %}

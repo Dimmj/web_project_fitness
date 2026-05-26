@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h4 class="mb-0">Добро пожаловать, {{ session.user_name }}!</h4>
+            </div>
+            <div class="card-body">
+                {% if active_plan %}
+                    <div class="alert alert-success">
+                        <h5>Ваш активный план тренировок:</h5>
+                        <p>Период: с {{ active_plan.start_date }} по {{ active_plan.end_date }}</p>
+                        <a href="{{ url_for('plan_preview', plan_id=active_plan.plan_id) }}" class="btn btn-primary">Просмотреть план</a>
+                    </div>
+                {% else %}
+                    <div class="alert alert-info">
+                        <h5>У вас нет активного плана тренировок</h5>
+                        <p>Вы можете <a href="{{ url_for('register') }}">зарегистрироваться заново</a> для создания нового плана.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

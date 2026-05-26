@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Регистрация</h2>
+<form method="post">
+    {{ form.csrf_token }}
+
+    <div class="mb-3">
+        {{ form.name.label(class="form-label") }}
+        {{ form.name(class="form-control") }}
+        {% if form.name.errors %}
+            {% for error in form.name.errors %}
+                <div class="alert alert-danger">{{ error }}</div>
+            {% endfor %}
+        {% endif %}
+    </div>
+
+    <div class="mb-3">
+        {{ form.login.label(class="form-label") }}
+        {{ form.login(class="form-control") }}
+        {% if form.login.errors %}
+            {% for error in form.login.errors %}
+                <div class="alert alert-danger">{{ error }}</div>
+            {% endfor %}
+        {% endif %}
+    </div>
+
+    <div class="mb-3">
+        {{ form.password.label(class="form-label") }}
+        {{ form.password(class="form-control") }}
+        {% if form.password.errors %}
+            {% for error in form.password.errors %}
+                <div class="alert alert-danger">{{ error }}</div>
+            {% endfor %}
+        {% endif %}
+    </div>
+
+    <div class="mb-3">
+        {{ form.weight.label(class="form-label") }}
+        {{ form.weight(class="form-control") }}
+        {% if form.weight.errors %}
+            {% for error in form.weight.errors %}
+                <div class="alert alert-danger">{{ error }}</div>
+            {% endfor %}
+        {% endif %}
+    </div>
+
+    <div class="mb-3">
+        {{ form.height.label(class="form-label") }}
+        {{ form.height(class="form-control") }}
+        {% if form.height.errors %}
+            {% for error in form.height.errors %}
+                <div class="alert alert-danger">{{ error }}</div>
+            {% endfor %}
+        {% endif %}
+    </div>
+
+    <div class="mb-3">
+        {{ form.gender.label(class="form-label") }}
+        {{ form.gender(class="form-select") }}
+    </div>
+
+    <div class="mb-3">
+        {{ form.weekly_frequency.label(class="form-label") }}
+        {{ form.weekly_frequency(class="form-select") }}
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">{{ form.muscle_groups.label }}</label>
+        <div class="border p-3 rounded">
+            {% for value, label in form.muscle_groups.choices %}
+                <div class="form-check">
+                    <input type="checkbox" name="muscle_groups" value="{{ value }}" id="mg_{{ value }}" class="form-check-input">
+                    <label class="form-check-label" for="mg_{{ value }}">{{ label }}</label>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Зарегистрироваться и получить план</button>
+</form>
+{% endblock %}
