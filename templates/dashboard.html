@@ -12,13 +12,19 @@
                         <h5>Ваш активный план тренировок:</h5>
                         <p>Период: с {{ active_plan.start_date }} по {{ active_plan.end_date }}</p>
                         <a href="{{ url_for('plan_preview', plan_id=active_plan.plan_id) }}" class="btn btn-primary">Просмотреть план</a>
+                        <a href="{{ url_for('edit_plan', plan_id=active_plan.plan_id) }}" class="btn btn-warning mt-3">Редактировать план</a>
+
                     </div>
                 {% else %}
                     <div class="alert alert-info">
                         <h5>У вас нет активного плана тренировок</h5>
-                        <p>Вы можете <a href="{{ url_for('register') }}">зарегистрироваться заново</a> для создания нового плана.</p>
                     </div>
                 {% endif %}
+                <div class="mt-3">
+                    <a href="{{ url_for('edit_profile') }}" class="btn btn-outline-primary">
+                        Редактировать профиль (обновить план)
+                    </a>
+                </div>
             </div>
         </div>
     </div>

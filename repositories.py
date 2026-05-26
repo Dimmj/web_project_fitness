@@ -41,6 +41,10 @@ class MuscleGroupRepository:
 
 class ExerciseSampleRepository:
     @staticmethod
+    def get_all():
+        return ExerciseSample.query.all()
+
+    @staticmethod
     def get_by_muscle_group_ids(muscle_group_ids):
         # Возвращает упражнения, которые задействуют хотя бы одну из указанных групп
         return ExerciseSample.query.join(ExerciseSample.muscle_groups).filter(
@@ -69,3 +73,13 @@ class WorkoutPlanRepository:
         if plan:
             plan.status = status
             db.session.commit()
+
+    @staticmethod
+    def replace_user_plans(user_id):
+        """Помечает все активные планы пользователя как заменённые"""
+        plans = WorkoutPlan.query.filter_by(user_id=user_id).filter(
+            WorkoutPlan.status.in_(['pending', 'accepted'])
+        ).all()
+        for plan in plans:
+            plan.status = 'replaced'
+        db.session.commit()

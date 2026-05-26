@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
+<a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Вернуться на панель управления</a>
 <h2>Ваш персональный план на месяц</h2>
 <p>Период: {{ plan.start_date }} — {{ plan.end_date }}</p>
 <p>Статус: {{ plan.status }}</p>
@@ -24,6 +25,7 @@
 <form method="post" action="{{ url_for('plan_respond', plan_id=plan.plan_id) }}">
     <button type="submit" name="action" value="accept" class="btn btn-success mt-3">Принять план</button>
     <button type="submit" name="action" value="reject" class="btn btn-danger mt-3">Отказаться</button>
+    <a href="{{ url_for('edit_plan', plan_id=plan.plan_id) }}" class="btn btn-warning mt-3">Редактировать план</a>
 </form>
 {% endif %}
 {% endblock %}
